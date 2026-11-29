@@ -5,6 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
 <meta name="googlebot" content="noindex,nofollow,noarchive,nosnippet">
+<script>
+// 鍵つき fragment は読み取り後すぐ URL から除去する（計測・画面共有・コピペでの漏洩防止）。
+// 値は sessionStorage に退避し、fragmentKey() のフォールバックからだけ参照する。
+(function () {
+  if (location.hash.length > 1) {
+    try { sessionStorage.setItem('portalFrag', location.hash); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  }
+})();
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YBE82VQ73B"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-YBE82VQ73B', {
+  page_location: location.origin + location.pathname,
+  page_title: '購入者特典ポータル',
+  allow_google_signals: false
+});
+</script>
 <title>購入者特典ポータル</title>
 <style>
 :root{color-scheme:light;--bg:#f7f5f2;--ink:#1a1a2e;--muted:#6b6258;--line:#eadfd4;--card:#fff;--accent:#ea580c;--accent2:#c2410c;--ok:#16794c;--err:#b4231f;--soft:#fff7ed}
@@ -62,7 +83,10 @@ function safeUrl(raw) {
   } catch { return '#'; }
 }
 function fragmentKey() {
-  const raw = location.hash.slice(1);
+  let raw = location.hash.slice(1);
+  if (!raw) {
+    try { raw = (sessionStorage.getItem('portalFrag') || '').slice(1); } catch (e) { raw = ''; }
+  }
   if (!raw) return {};
   const params = new URLSearchParams(raw);
   if (params.get('k')) return {sku:params.get('s') || params.get('sku'), key:params.get('k')};
@@ -185,6 +209,7 @@ async function unlock(sku, key, auto) {
   try {
     const content = await decryptJson(sku.enc, key);
     renderContent(sec, sku, content, key);
+    if (window.gtag) gtag('event', 'bonus_unlock', {sku: sku.id, via_link: !!auto});
     sec.scrollIntoView({behavior:'smooth', block:'start'});
   } catch {
     msg.textContent = auto ? 'リンクの鍵で開けませんでした。購入者向け案内のリンクから開き直してください。' : 'キーが違います。購入者向け案内をご確認ください。';
